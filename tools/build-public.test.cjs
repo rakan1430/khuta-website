@@ -29,7 +29,7 @@ test('publish only approved assets, byte for byte, even on a rebuild', t => {
   const result = build();
   assert.equal(result.status, 0, result.stderr);
   const actual = fs.readdirSync(at('dist'), {recursive:true}).map(n => n.split(path.sep).join('/')).sort();
-  assert.deepEqual(actual, [...files, 'js'].sort());
+  assert.deepEqual(actual, [...files, 'js', 'vendor', 'vendor/css', 'vendor/webfonts'].sort());
   for (const file of files) assert.deepEqual(fs.readFileSync(at('dist/' + file)), fs.readFileSync(at(file)));
 });
 
@@ -61,4 +61,17 @@ test('reject paths outside the public layout', t => {
   const result = build();
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Invalid public path/);
+});
+
+test('reject changes to the pinned libraries if their integrity tag is stale', t => {
+  const {at, build} = fixture(t);
+  fs.appendFileSync(at('vendor/css/all.min.css'), '/* changed */');
+  assert.match(build().stderr, /Integrity mismatch/);
+});
+
+test('do not follow a symlink inside vendor', {skip:process.platform === 'win32'}, t => {
+  const {at, build} = fixture(t);
+  fs.renameSync(at('vendor/webfonts'), at('other'));
+  fs.symlinkSync(at('other'), at('vendor/webfonts'), 'dir');
+  assert.match(build().stderr, /Expected a real directory/);
 });

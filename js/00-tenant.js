@@ -37,7 +37,7 @@ const TENANTS = {
         supabaseUrl: SUPABASE_SHARED.url,
         supabaseKey: SUPABASE_SHARED.key,
         features: {
-            gat: true, community: true, guestMode: true, passwordAuth: true, ai: true,
+            studentUI: true, gat: true, community: true, guestMode: true, passwordAuth: true, ai: true,
             // ⚠️ ليست ميزة نسخة بعد اليوم: أقسام المدرسة تظهر لمن أضافته
             // الإدارة فقط، ويحدَّد ذلك بعد تسجيل الدخول من عضويته في
             // قاعدة البيانات — لا من عنوان الموقع. انظر js/13-school.js.

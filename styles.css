@@ -4492,3 +4492,207 @@ body.brand-school .brand small{ letter-spacing:0; font-size:12.5px; font-weight:
 .legal-window .lab-close-btn{ color:var(--text-1); border-color:var(--border); background:var(--bg-alt); }
 body.dark-mode .lab-window.legal-window{ background:linear-gradient(165deg, #2A2360, #17123A); border-color:rgba(210,195,255,0.28); }
 body.dark-mode .legal-window .lab-close-btn{ color:#fff; background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.2); }
+
+/* خُطى الطلاب — حافظ على أحجام الأزرار وأعد توزيعها عند ضيق المساحة
+   الفعلية (القائمة الجانبية، تكبير الخط، شريط المتصفح أو لوحة المفاتيح). */
+html[data-tenant="khuta"]{
+    --kh-height:100vh;
+    --kh-top:0px;
+    --kh-bottom:0px;
+    --kh-nav:0px;
+    --kh-edge:max(env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
+    --kh-safe-top:env(safe-area-inset-top, 0px);
+    --kh-safe-bottom:env(safe-area-inset-bottom, 0px);
+    --kh-fab:calc(26px + var(--kh-safe-bottom));
+    --kh-chat:calc(var(--kh-fab) + 66px);
+    scroll-padding-bottom:calc(var(--kh-nav) + 12px);
+}
+@supports (height:100dvh){
+    html[data-tenant="khuta"]{ --kh-height:100dvh; }
+}
+[data-tenant="khuta"] .header-panel{ flex-wrap:wrap; gap:16px; }
+[data-tenant="khuta"] .header-profile-link{
+    min-width:0; max-width:100%; margin:0; padding:0; overflow-wrap:anywhere;
+}
+[data-tenant="khuta"] .header-profile-link > div:last-child,
+[data-tenant="khuta"] .focus-header-profile,
+[data-tenant="khuta"] .focus-header-greeting{ min-width:0; overflow-wrap:anywhere; }
+[data-tenant="khuta"] .header-right{
+    min-width:0; max-width:100%; flex-wrap:wrap; margin-inline-start:auto;
+    justify-content:flex-end; gap:12px;
+}
+[data-tenant="khuta"] .header-right > *{ flex:none; max-width:100%; }
+[data-tenant="khuta"] .focus-header-float,
+[data-tenant="khuta"] .focus-header-stats,
+[data-tenant="khuta"] .focus-mode-topbar{ flex-wrap:wrap; }
+/* تبقى الصفحة خلف التركيز مقفلة. التمرير داخل الطبقة نفسها حتى لا
+   يقتطع تصغير النافذة أو تكبير النص أزرار الجلسة والبطاقات. */
+[data-tenant="khuta"] .focus-mode-overlay{
+    overflow-y:auto; overscroll-behavior:contain; padding-inline:var(--kh-edge);
+}
+[data-tenant="khuta"] .focus-mode-bg{ position:fixed; }
+[data-tenant="khuta"] .focus-mode-bottom-row,
+[data-tenant="khuta"] .focus-mode-topbar,
+[data-tenant="khuta"] .focus-header-float{ flex:none; }
+[data-tenant="khuta"] .focus-mode-center{ flex:1 0 auto; }
+[data-tenant="khuta"] .focus-theme-picker{
+    max-height:calc(var(--kh-height) - 124px - var(--kh-safe-bottom)); overflow-y:auto;
+}
+[data-tenant="khuta"] .focus-theme-picker > *{ flex:none; }
+@media (max-width:700px){
+    [data-tenant="khuta"] .focus-theme-picker{
+        max-height:calc(var(--kh-height) - var(--kh-safe-top) - 16px);
+        inset-inline:calc(var(--kh-edge) + 14px);
+    }
+}
+@media (min-width:701px){
+    [data-tenant="khuta"] .focus-mode-bottom-row{ position:relative; }
+    [data-tenant="khuta"] :is(.focus-mode-task-card,.focus-mode-xp-card){
+        position:absolute; bottom:calc(26px + var(--kh-safe-bottom)); max-width:28%; overflow-wrap:anywhere;
+    }
+}
+@media (min-width:701px) and (max-width:1240px){
+    [data-tenant="khuta"] .focus-mode-bottom-row{
+        display:flex; justify-content:space-between; flex-direction:row-reverse;
+        gap:14px; padding:14px 26px calc(26px + var(--kh-safe-bottom));
+    }
+    [data-tenant="khuta"] :is(.focus-mode-task-card,.focus-mode-xp-card){
+        position:static; align-self:flex-end; min-width:min(300px, 47%); max-width:48%;
+    }
+    [data-tenant="khuta"] .focus-mode-xp-card{ margin-inline-end:auto; }
+}
+/* أبقِ شريط قياس في جهته الأصلية مع مساحة فعلية لتمرير السؤال في الأفقي. */
+[data-tenant="khuta"] .exam-mode-overlay{
+    padding:var(--kh-safe-top) var(--kh-edge) var(--kh-safe-bottom); overflow-y:auto;
+}
+[data-tenant="khuta"] .exam-main{ min-width:0; }
+@media (max-width:900px){
+    [data-tenant="khuta"] .exam-layout{ grid-template-rows:minmax(135px, auto) minmax(330px, 1fr); }
+    [data-tenant="khuta"] .exam-sidebar{ max-height:max(135px, var(--kh-height) * .46); }
+}
+[data-tenant="khuta"] .field-inline > input{ min-width:0; }
+[data-tenant="khuta"] .field-inline > button{ flex-shrink:0; }
+[data-tenant="khuta"] .nav-sheet-item{ min-width:0; overflow-wrap:anywhere; }
+[data-tenant="khuta"] .nav-sheet-card{ max-height:calc(var(--kh-height) * .78); }
+[data-tenant="khuta"] .intro-overlay{ overflow-y:auto; align-items:safe center; }
+[data-tenant="khuta"] .intro-content{ margin-block:auto; }
+@media (min-width:993px){
+    [data-tenant="khuta"] .app-container:not(.sidebar-collapsed) .sidebar{ position:sticky; }
+    [data-tenant="khuta"] .sidebar, [data-tenant="khuta"] .sidebar-hover-zone{ height:calc(100dvh - 44px); }
+}
+@media (max-width:992px){
+    html[data-tenant="khuta"]{
+        --kh-nav:calc(74px + var(--kh-safe-bottom));
+        --kh-fab:calc(var(--kh-nav) + 20px);
+        --kh-chat:calc(var(--kh-fab) + 60px);
+    }
+    [data-tenant="khuta"] .app-container{
+        grid-template-columns:minmax(0,1fr);
+        padding-left:calc(12px + env(safe-area-inset-left, 0px));
+        padding-right:calc(12px + env(safe-area-inset-right, 0px));
+        padding-bottom:calc(var(--kh-nav) + 26px);
+    }
+    [data-tenant="khuta"] .sidebar-hover-zone{ display:none; }
+    [data-tenant="khuta"] .header-panel{ padding:16px 14px; gap:14px; align-items:stretch; }
+    [data-tenant="khuta"] .header-profile-link{ justify-content:center; }
+    [data-tenant="khuta"] .header-right{ justify-content:center; gap:10px; margin:0; }
+    [data-tenant="khuta"] .mobile-nav{
+        padding-left:calc(4px + env(safe-area-inset-left, 0px));
+        padding-right:calc(4px + env(safe-area-inset-right, 0px));
+        overscroll-behavior-x:contain;
+    }
+    [data-tenant="khuta"] .mobile-nav-item{ white-space:nowrap; }
+    [data-tenant="khuta"] .install-banner,
+    [data-tenant="khuta"] #toast{ bottom:calc(var(--kh-nav) + 10px); }
+}
+/* اللوحة تخرج من حاوية الرأس حتى لا يقصّها الزجاج أو يحجبها شريط التنقل. */
+[data-tenant="khuta"] .notif-panel.floating-notices{
+    position:fixed; z-index:2800; right:auto; bottom:auto; margin:0;
+    width:min(340px, 100% - 2 * var(--kh-edge) - 20px); max-width:none;
+    max-height:min(420px, var(--kh-height) - var(--kh-safe-top) - var(--kh-safe-bottom) - 20px);
+    left:clamp(10px + var(--kh-edge), var(--bell-x), 100% - var(--kh-edge) - 10px - var(--panel-width));
+    top:clamp(var(--kh-top) + var(--kh-safe-top) + 10px, var(--bell-y),
+        var(--kh-top) + var(--kh-height) - var(--kh-safe-bottom) - 10px - var(--panel-height));
+}
+[data-tenant="khuta"] .notif-panel-head{ flex-wrap:wrap; gap:6px; }
+[data-tenant="khuta"] .notif-panel-list{ min-height:0; overscroll-behavior:contain; overflow-wrap:anywhere; }
+@media (max-width:640px){
+    [data-tenant="khuta"] .notif-panel.floating-notices{
+        inset-inline:calc(10px + var(--kh-edge)); width:auto;
+        top:auto; bottom:calc(var(--kh-bottom) + var(--kh-nav));
+        max-height:min(var(--kh-height) * .7, var(--kh-height) - var(--kh-nav) - var(--kh-safe-top) - 10px);
+    }
+}
+
+/* يُقاس ارتفاع شريط التنقل بعد تحميل الخط بدلاً من افتراض رقم ثابت. */
+[data-tenant="khuta"] .chatbot-fab{ bottom:var(--kh-fab); }
+[data-tenant="khuta"] .chatbot-panel{
+    bottom:calc(var(--kh-bottom) + var(--kh-chat));
+    max-width:calc(100% - 2 * var(--kh-edge) - 32px);
+    max-height:min(var(--kh-height) * .7, var(--kh-height) - var(--kh-chat) - var(--kh-safe-top) - 10px);
+}
+[data-tenant="khuta"] .ast-nudge{
+    bottom:calc(var(--kh-chat) + 6px);
+    max-height:calc(var(--kh-height) - var(--kh-chat) - var(--kh-safe-top) - 16px); overflow-y:auto;
+}
+[data-tenant="khuta"] .chatbot-messages{ min-height:0; overflow-wrap:anywhere; overscroll-behavior:contain; }
+[data-tenant="khuta"] .chatbot-panel .field-inline{ flex:none; }
+[data-tenant="khuta"] .chatbot-head-top .btn-ghost{ min-width:36px; min-height:36px; }
+@media (max-width:992px){
+    [data-tenant="khuta"] :is(.chatbot-panel,.chatbot-fab,.ast-nudge){ inset-inline-end:calc(var(--kh-edge) + 16px); }
+    [data-tenant="khuta"] .ast-nudge{ max-width:min(320px, 100% - 2 * var(--kh-edge) - 32px); }
+    [data-tenant="khuta"] #chatbot-input{ font-size:16px; }
+}
+/* عند ظهور لوحة المفاتيح أو تدوير الهاتف تظل الرسائل والكتابة والإغلاق متاحة. */
+html[data-tenant="khuta"].short-viewport .chatbot-panel{
+    bottom:calc(var(--kh-bottom) + var(--kh-safe-bottom) + 6px);
+    max-height:calc(var(--kh-height) - var(--kh-safe-top) - var(--kh-safe-bottom) - 12px);
+    overflow-y:auto; overscroll-behavior:contain;
+}
+html[data-tenant="khuta"].short-viewport .chatbot-head{ padding:6px 12px; gap:4px; flex:none; }
+html[data-tenant="khuta"].short-viewport .chatbot-head-sub{ margin:0; line-height:1.25; }
+html[data-tenant="khuta"].short-viewport .chatbot-board-btn{ padding-block:6px; }
+html[data-tenant="khuta"].short-viewport .chatbot-messages{ padding:6px 12px; min-height:56px; }
+html[data-tenant="khuta"].short-viewport .chatbot-suggestions{
+    flex:none; flex-wrap:nowrap; overflow-x:auto; padding:4px 12px;
+}
+html[data-tenant="khuta"].short-viewport .chatbot-suggestions button{ flex:none; white-space:nowrap; }
+html[data-tenant="khuta"].short-viewport .chatbot-panel .field-inline{ padding-block:5px !important; }
+[data-tenant="khuta"] :is(#login-overlay,#setup-overlay,.nav-sheet){
+    top:var(--kh-top); bottom:auto; height:var(--kh-height);
+    padding-inline:var(--kh-edge);
+}
+[data-tenant="khuta"] .wiz-shell{ max-height:calc(var(--kh-height) - 48px - var(--kh-safe-top)); margin-block:auto; }
+@media (max-width:700px){
+    [data-tenant="khuta"] .wiz-shell{ height:var(--kh-height); max-height:var(--kh-height); }
+    [data-tenant="khuta"] #login-overlay .wizard-card{ min-height:100%; padding-bottom:calc(40px + var(--kh-safe-bottom)); }
+}
+html[data-tenant="khuta"].short-viewport #setup-overlay{ padding-block:0; }
+html[data-tenant="khuta"].short-viewport .wiz-shell{ max-height:var(--kh-height); overflow-y:auto; }
+html[data-tenant="khuta"].short-viewport .wiz-topbar{ padding:calc(8px + var(--kh-safe-top)) 16px 2px; }
+html[data-tenant="khuta"].short-viewport .wiz-progress-row{ padding:4px 16px; }
+html[data-tenant="khuta"].short-viewport .wiz-footer{ padding:6px 16px calc(6px + var(--kh-safe-bottom)); }
+html[data-tenant="khuta"].short-viewport .wiz-viewport{ min-height:84px; }
+
+/* يتوقف القسم الذي ينتظر بياناته فقط. إتاحة التبويبات الأخرى لا تبدأ اختباراً ناقصاً. */
+.view-section.awaiting-data > *{ display:none !important; }
+.view-section.active.awaiting-data::before{
+    display:block; padding:24px; text-align:center; color:var(--text-2); content:"جارٍ تحميل البيانات…";
+}
+html[lang="en"] .view-section.active.awaiting-data::before{ content:"Loading data…"; }
+[data-tenant="khuta"] .xp-level-progress-label{ flex-wrap:wrap; gap:2px 8px; }
+[data-tenant="khuta"] .xp-hero-info{ overflow-wrap:anywhere; }
+[data-tenant="khuta"] .toast{ width:max-content; max-width:calc(100% - 2 * var(--kh-edge) - 28px); }
+/* يختلف عرض لوحة الطالب عند طي القائمة. استخدم توزيع اللوحة الضيقة
+   نفسه عند الضيق الفعلي ولا تغيّر ترتيب البطاقات أو تخصيصها. */
+@media (min-width:993px){
+    [data-tenant="khuta"] #dash-overview{ container-type:inline-size; }
+    @container (max-width:800px){
+        [data-tenant="khuta"] .overview-hero-row{ grid-template-columns:1fr 1fr; }
+        [data-tenant="khuta"] .xp-hero-card,
+        [data-tenant="khuta"] .overview-hero-row .overview-stat-card:last-child{ grid-column:1 / -1; }
+    }
+}
+@media (max-width:360px){
+    [data-tenant="khuta"] .xp-hero-card{ padding-inline:16px; gap:12px; }
+}

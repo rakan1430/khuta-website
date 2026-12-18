@@ -138,6 +138,79 @@ function renderNotificationBell(){
             </div>
         </div>`).join("");
 }
+/* الهاتف يعيد حساب المساحة عند تدويره وعند فتح لوحة المفاتيح. لا نغيّر
+   مقياس الصفحة عند التكبير باللمس ولا نمرّر الصفحة لإظهار تبويب في الشريط. */
+function revealMobileTab(){
+    const nav = document.querySelector(".mobile-nav");
+    const item = nav?.querySelector(".mobile-nav-item.active");
+    if(!item?.offsetWidth || nav.scrollWidth <= nav.clientWidth) return;
+    const box = item.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    const style = getComputedStyle(nav);
+    const start = bounds.left + parseFloat(style.paddingLeft);
+    const end = bounds.right - parseFloat(style.paddingRight);
+    const dx = Math.min(0, box.left - start) || Math.max(0, box.right - end);
+    if(Math.abs(dx) >= 1) nav.scrollLeft += dx;
+}
+
+function placeStudentNotices(){
+    const panel = document.getElementById("notif-panel");
+    if(!panel?.classList.contains("floating-notices") || panel.classList.contains("panel-closing")) return;
+    const focus = panel.parentElement.id === "focus-mode-overlay";
+    const bell = document.querySelector(focus ? "#focus-header-bell" : ".notif-bell-btn");
+    if(!bell?.offsetWidth){ toggleNotificationPanel(false); return; }
+    const r = bell.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const left = document.documentElement.dir === "rtl" ? r.left : r.right - width;
+    panel.style.setProperty("--bell-x", left + "px");
+    panel.style.setProperty("--bell-y", (r.bottom + 12) + "px");
+    panel.style.setProperty("--panel-width", width + "px");
+    panel.style.setProperty("--panel-height", height + "px");
+}
+
+function initStudentViewport(){
+    if(!hasFeature("studentUI")) return;
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const nav = document.querySelector(".mobile-nav");
+    let frame = 0, width = 0;
+    function sync(){
+        frame = 0;
+        // حجم النافذة المرئية يستثني لوحة المفاتيح حتى حين يبقى innerHeight ثابتاً.
+        const visible = viewport && Math.abs(viewport.scale - 1) < 0.01;
+        const height = visible ? viewport.height : window.innerHeight;
+        const top = visible ? viewport.offsetTop : 0;
+        const bottom = Math.max(0, window.innerHeight - top - height);
+        const navHeight = nav?.offsetHeight || 0;
+        const w = root.clientWidth;
+        root.style.setProperty("--kh-height", height + "px");
+        root.style.setProperty("--kh-top", top + "px");
+        root.style.setProperty("--kh-bottom", bottom + "px");
+        root.style.setProperty("--kh-nav", navHeight + "px");
+        root.classList.toggle("short-viewport", height < 560);
+        if(width !== w){ width = w; revealMobileTab(); }
+        placeStudentNotices();
+    }
+    function schedule(){ if(!frame) frame = requestAnimationFrame(sync); }
+    window.addEventListener("resize", schedule);
+    window.addEventListener("pageshow", schedule);
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule, { passive:true });
+    if(window.ResizeObserver){
+        const observer = new ResizeObserver(schedule);
+        for(const el of [nav, document.querySelector(".header-panel"), document.getElementById("notif-panel")]){
+            if(el) observer.observe(el);
+        }
+    }
+    // يشمل تغيير اللغة وإعادة بناء القائمة بعد تغيّر حالة الحساب.
+    if(nav) new MutationObserver(revealMobileTab).observe(nav, {
+        childList:true, subtree:true, attributes:true, attributeFilter:["class", "style"]
+    });
+    sync();
+}
+document.addEventListener("DOMContentLoaded", initStudentViewport, {once:true});
+
 function toggleNotificationPanel(forceState){
     const panel = document.getElementById("notif-panel");
     const isOpen = panel.style.display !== "none" && !panel.classList.contains("panel-closing");
@@ -150,7 +223,18 @@ function toggleNotificationPanel(forceState){
     const focusBell = document.getElementById("focus-header-bell");
     // نحفظ مكان اللوحة الأصلي (بجانب جرس الرأس الرئيسي) لإعادتها إليه لاحقاً
     if(!panel.__homeParent) panel.__homeParent = panel.parentElement;
-    if(show && inFocusMode && focusBell){
+    if(hasFeature("studentUI")){
+        if(show){
+            // حافظ على طبقة التركيز، وانقل القائمة العادية خارج سياق تكديس الرأس.
+            (inFocusMode && focusBell ? overlay : document.body).appendChild(panel);
+            panel.classList.add("floating-notices");
+            window.addEventListener("scroll", placeStudentNotices, {passive:true});
+            if(inFocusMode) overlay.addEventListener("scroll", placeStudentNotices, {passive:true});
+        } else {
+            window.removeEventListener("scroll", placeStudentNotices);
+            overlay?.removeEventListener("scroll", placeStudentNotices);
+        }
+    } else if(show && inFocusMode && focusBell){
         // إصلاح جذري: الرأس الرئيسي عليه backdrop-filter، وهذا يجعله "حاوية
         // احتواء" لأي عنصر position:fixed بداخله ويحبس اللوحة داخل سياق تراصّ
         // يقع تحت طبقة وضع التركيز (z-index:7000) — فتُفتح اللوحة لكنها لا
@@ -178,11 +262,12 @@ function toggleNotificationPanel(forceState){
         panel.classList.remove("panel-closing");
         panel.style.display = "flex";
         markAllNotificationsRead();
+        placeStudentNotices();
     } else if(panel.style.display !== "none"){
         panel.classList.add("panel-closing");
         panel.__closeTimer = setTimeout(() => {
             panel.style.display = "none";
-            panel.classList.remove("panel-closing");
+            panel.classList.remove("panel-closing", "floating-notices");
             if(panel.__homeParent && panel.parentElement !== panel.__homeParent){
                 panel.__homeParent.appendChild(panel);
                 panel.style.position = ""; panel.style.top = "";

@@ -1,7 +1,10 @@
 /* ============================================================
    5) تسجيل الدخول والتخصيص
    ============================================================ */
-window.onload = () => {
+// الملفات المؤجلة تكتمل قبل DOMContentLoaded. لا تنتظر خطاً أو صورة خارجية
+// لبدء تهيئة الطالب. أبقِ ترتيب load لمسارات الدخول الخاصة والعرض التجريبي.
+const studentBoot = hasFeature("studentUI") && !introWouldInterrupt();
+function bootKhuta(){
     /* ⚠️ النوافذ المنبثقة تُنقل لتكون ابناً مباشراً لـbody. بعضها مكتوب داخل
        ‎.main-content‎ (إرسال الاختبار، نتائجه، إسناد الفصل)، وتلك حاويةٌ لها
        z-index:1 فتُنشئ سياق تكديس يحبس النافذة تحتها مهما علا رقمها — فكان شريط
@@ -19,27 +22,56 @@ window.onload = () => {
     // نؤخّرها عمداً كي لا تزاحم بدء الصفحة ولا الجولة التعريفية للمستخدم الجديد
     setTimeout(maybeAskForMarketingConsent, 6000);
 
-    // ⚠️ تحسين مهم: كل دوال جلب البيانات أدناه كانت تُستدعى وتُترَك (fire-and-
-    // forget) بينما تختفي شاشة التحميل فوراً تقريباً بلا انتظارها — فيدخل
-    // الطالب أحياناً قبل اكتمال قوائم الجامعات/إلخ. الآن نجمعها في مصفوفة
-    // ونعرض شاشة التحميل حتى تكتمل فعلياً (كل دالة أدناه تتعامل مع فشلها
-    // داخلياً وتسقط برفق لبيانات محلية احتياطية، فلا يوجد خطر تعليق إلى
-    // الأبد — ومؤقّت الأمان في index.html يبقى شبكة أمان أخيرة أصلاً).
-    const coreDataLoaders = [
-        tryLoadUniversitiesFromSupabase(),
-        tryLoadRemoteUniversities(),
-        tryLoadRemoteContent(),
-        tryLoadRemoteCurriculum(),
-        tryLoadRemoteSpecialties(),
-        tryLoadRemoteExamQuestions(),
-        // بنك الأسئلة المشترك (مساهمات الطلاب المُتحقَّق منها) — ينتظره التحميل
-        // أيضاً كي لا يبدأ الطالب اختباراً محاكياً قبل وصول الأسئلة المشتركة
-        // فيراها ناقصة. الدالة تبتلع أخطاءها داخلياً فلا تُفشل بقية التحميل.
-        loadSharedExamQuestions(),
-    ];
-    let loadedCount = 0;
-    updateLoadingProgress(0, coreDataLoaders.length);
-    coreDataLoaders.forEach(p => p.then(() => updateLoadingProgress(++loadedCount, coreDataLoaders.length)));
+    // D05: الانتظار ضروري قبل استخدام البيانات. لا ينبغي لتعثر بنك الأسئلة
+    // إيقاف جدول طالب عائد أو إجباره على الانتظار عند فتح الإعدادات.
+    const returning = studentBoot && !!(localStorage.getItem(INTRO_SEEN_KEY)
+        && localStorage.getItem("khuta_name") && localStorage.getItem("khuta_plan_days"));
+    const data = {
+        universities:tryLoadUniversitiesFromSupabase, remoteUniversities:tryLoadRemoteUniversities,
+        plan:tryLoadRemoteContent, curriculum:tryLoadRemoteCurriculum, majors:tryLoadRemoteSpecialties,
+        questions:tryLoadRemoteExamQuestions, sharedQuestions:loadSharedExamQuestions
+    };
+    let loaded = 0;
+    const total = Object.keys(data).length;
+    updateLoadingProgress(0, total);
+    for(const [key, load] of Object.entries(data)){
+        // عزل فشل كل مصدر بما فيه الاستثناء المتزامن. لكل مصدر بديله المدمج.
+        data[key] = Promise.resolve().then(load).catch(() => {
+            console.warn("[خُطى] تعذّر تجهيز المصدر", key);
+        }).then(() => updateLoadingProgress(++loaded, total));
+    }
+    const deadline = new Promise(resolve => {
+        // عند انقطاع الشبكة لا تنتظر إعادة محاولات المصادر العامة على حساب الخطة المحلية.
+        if(returning && !navigator.onLine) return resolve();
+        const timer = setTimeout(done, 8000);
+        function done(){
+            clearTimeout(timer);
+            window.removeEventListener("offline", done);
+            resolve();
+        }
+        if(returning) window.addEventListener("offline", done);
+    });
+    const waitFor = (...loads) => Promise.race([Promise.all(loads), deadline]);
+    if(returning){
+        const ready = {
+            calculator:waitFor(data.universities, data.remoteUniversities, data.curriculum),
+            profile:waitFor(data.universities, data.remoteUniversities),
+            examsim:waitFor(data.questions, data.sharedQuestions),
+            specialties:waitFor(data.majors)
+        };
+        for(const [tab, promise] of Object.entries(ready)){
+            const view = document.getElementById("view-" + tab);
+            if(!view) continue;
+            view.setAttribute("aria-busy", "true");
+            view.classList.add("awaiting-data");
+            promise.then(() => {
+                view.classList.remove("awaiting-data");
+                view.removeAttribute("aria-busy");
+                // قد تكون الترويسة رُسمت قبل وصول اسم الجامعة البعيدة.
+                if(tab === "profile") updateProfileHeader();
+            });
+        }
+    }
 
     checkDevPanel();
     initContactLinks();
@@ -87,37 +119,32 @@ window.onload = () => {
         }
     }
 
-    // ننتظر اكتمال كل التحميلات الأساسية فعلياً قبل إخفاء شاشة التحميل — لكن
-    // بحد أقصى فعلي (وليس Promise.all بلا سقف): fetch() بلا AbortController
-    // قد يعلق إلى الأبد إن لم يستجب الخادم إطلاقاً (لا يرفض حتى بعد فشله)،
-    // فبدون هذا السباق الزمني يبقى الطالب خلف شاشة تحميل قد تُخفى بصرياً
-    // بمؤقّت الأمان المستقل في index.html لكن دون أن يدخل التطبيق فعلياً أبداً
-    // (منطق enterApp/الترحيب معلَّق خلف Promise.all نفسها) — تحقّقنا من هذا
-    // فعلياً بمحاكاة انقطاع شبكة كامل قبل اعتماد هذا الإصلاح.
-    const CORE_DATA_TIMEOUT_MS = 8000;
-    const coreDataTimeout = new Promise(resolve => setTimeout(resolve, CORE_DATA_TIMEOUT_MS));
-    Promise.race([Promise.all(coreDataLoaders), coreDataTimeout]).then(() => {
-        hideLoadingScreen().then(() => showIntroIfFirstVisit(() => {
-            enterApp();
-            renderConnectionStatus();  // شريط "بلا إنترنت" يظهر فوراً إن فُتح الموقع دون اتصال
-            maybeAnnounceInstallOnce(); // دعوة التثبيت — مرة واحدة لكل متصفح، بعد استقرار الواجهة
-        }));
-    });
-};
+    // أول زيارة: انتظر كل المصادر كما في السابق. عند العودة انتظر بيانات
+    // الخطة نفسها، وباقي الأقسام تنتظر مصادرها بالتوازي بنفس مهلة الأمان.
+    const ready = returning ? waitFor(data.plan) : waitFor(...Object.values(data));
+    ready.then(() => hideLoadingScreen(returning)).then(() => showIntroIfFirstVisit(() => {
+        enterApp();
+        renderConnectionStatus();
+        maybeAnnounceInstallOnce();
+    }));
+}
+if(studentBoot) document.addEventListener("DOMContentLoaded", bootKhuta, {once:true});
+else window.addEventListener("load", bootKhuta, {once:true});
 
 // يخفي شاشة التحميل بعد ضمان مدة عرض دنيا بسيطة (كي لا تومض بسرعة مزعجة
 // على اتصال سريع جداً)، ويلغي مؤقّت الأمان المستقل لأننا لسنا بحاجته الآن.
 // يُرجع Promise يكتمل بعد انتهاء انتقال الإخفاء البصري فعلياً — يستخدمه
-// window.onload لمعرفة متى يظهر ترحيب أول زيارة (إن وُجد) بدل تراكب الشاشتين
-function hideLoadingScreen(){
+// bootKhuta لمعرفة متى يظهر ترحيب أول زيارة (إن وُجد) بدل تراكب الشاشتين
+function hideLoadingScreen(returning){
     clearTimeout(window.__loadingScreenSafetyTimer);
     clearInterval(loadingCaptionTimer);
     const el = document.getElementById("app-loading-screen");
     if(!el) return Promise.resolve();
-    const MIN_DISPLAY_MS = 900;
+    const MIN_DISPLAY_MS = returning ? 250 : 900;
     const elapsed = Date.now() - (window.__loadingScreenShownAt || 0);
     const remaining = Math.max(0, MIN_DISPLAY_MS - elapsed);
-    const FADE_MS = 500; // مطابق لمدة transition في CSS (#app-loading-screen)
+    const FADE_MS = studentBoot && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : returning ? 180 : 500;
+    el.style.transitionDuration = FADE_MS + "ms";
     return new Promise(resolve => {
         setTimeout(() => {
             el.classList.add("hidden");
@@ -1296,7 +1323,7 @@ function toggleTheme(){
      • وأداة tools/تدقيق-الدمج.js تفشل إن تغيّر الموقع ولم يرتفع الرقم
        (مقارنةً بآخر حفظ، وبالموقع الأساسي main)، أو لم يتغيّر CACHE_NAME
        في sw.js — وإلا بقي العائدون على نسخة مخزّنة قديمة. */
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.1.1";
 
 /* ---------- المظهر ---------- */
 function setThemeMode(mode){
