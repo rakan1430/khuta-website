@@ -2,7 +2,9 @@
 # هذا الملف يخبر Netlify أين يجد ملفات الموقع وأين يجد الدوال الوسيطة (Functions)
 
 [build]
-  publish = "."
+  # افصل ملفات المتصفح عن مصادر الدوال ووثائق التطوير.
+  command = "node tools/build-public.cjs"
+  publish = "dist"
   functions = "netlify/functions"
 
 # الدالة المجدولة لإرسال التذكير اليومي — تعمل كل يوم الساعة 6 مساءً بتوقيت
