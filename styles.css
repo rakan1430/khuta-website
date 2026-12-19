@@ -160,6 +160,9 @@ img{ max-width:100%; display:block; }
 
 @media (prefers-reduced-motion: reduce){
     *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; scroll-behavior:auto !important; }
+    /* في WebKit قد يرث النص لون المظهر السابق عند انتقال أقصر من إطار.
+       طبّق اللون فوراً مع تفضيل تقليل الحركة وأبقِ أحداث الأنيميشن كما هي. */
+    html[data-tenant="khuta"] body, html[data-tenant="khuta"] body *{ transition-duration:0s !important; }
 }
 
 h1,h2,h3,h4{ font-family: var(--font-display); font-weight:700; letter-spacing:0.2px; }
@@ -4578,7 +4581,7 @@ html[data-tenant="khuta"]{
 [data-tenant="khuta"] .intro-content{ margin-block:auto; }
 @media (min-width:993px){
     [data-tenant="khuta"] .app-container:not(.sidebar-collapsed) .sidebar{ position:sticky; }
-    [data-tenant="khuta"] .sidebar, [data-tenant="khuta"] .sidebar-hover-zone{ height:calc(100dvh - 44px); }
+    [data-tenant="khuta"] .app-container :is(.sidebar,.sidebar-hover-zone){ height:calc(var(--kh-height) - 44px); }
 }
 @media (max-width:992px){
     html[data-tenant="khuta"]{
@@ -4616,6 +4619,12 @@ html[data-tenant="khuta"]{
 }
 [data-tenant="khuta"] .notif-panel-head{ flex-wrap:wrap; gap:6px; }
 [data-tenant="khuta"] .notif-panel-list{ min-height:0; overscroll-behavior:contain; overflow-wrap:anywhere; }
+/* قد يعلن المتصفح دعم الضبابية ولا يرسمها. أبقِ تدرّج الزجاج والضبابية
+   مع طبقة لون تحت النص حتى لا يتداخل معه ما خلف اللوحة عندئذٍ. */
+[data-tenant="khuta"] body.dark-mode .notif-panel.floating-notices{ background-color:rgba(22,19,56,.87); }
+[data-tenant="khuta"] body:not(.dark-mode) .notif-panel.floating-notices{ background-color:rgba(255,255,255,.92); }
+[data-tenant="khuta"] body.dark-mode .chatbot-panel{ background-color:rgba(20,29,49,.93); }
+[data-tenant="khuta"] body:not(.dark-mode) .chatbot-panel{ background-color:rgba(255,255,255,.93); }
 @media (max-width:640px){
     [data-tenant="khuta"] .notif-panel.floating-notices{
         inset-inline:calc(10px + var(--kh-edge)); width:auto;

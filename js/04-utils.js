@@ -153,6 +153,12 @@ function revealMobileTab(){
     if(Math.abs(dx) >= 1) nav.scrollLeft += dx;
 }
 
+// أبعاد النافذة وموقع الجرس بوحدات الشاشة. أما offsetWidth والخصائص
+// داخل body فبوحدات التخطيط قبل تكبير الخط. لا يدخل تكبير اللمس هنا.
+function studentLayoutZoom(){
+    return parseFloat(getComputedStyle(document.body).zoom) || 1;
+}
+
 function placeStudentNotices(){
     const panel = document.getElementById("notif-panel");
     if(!panel?.classList.contains("floating-notices") || panel.classList.contains("panel-closing")) return;
@@ -162,9 +168,10 @@ function placeStudentNotices(){
     const r = bell.getBoundingClientRect();
     const width = panel.offsetWidth;
     const height = panel.offsetHeight;
-    const left = document.documentElement.dir === "rtl" ? r.left : r.right - width;
+    const zoom = studentLayoutZoom();
+    const left = document.documentElement.dir === "rtl" ? r.left / zoom : r.right / zoom - width;
     panel.style.setProperty("--bell-x", left + "px");
-    panel.style.setProperty("--bell-y", (r.bottom + 12) + "px");
+    panel.style.setProperty("--bell-y", (r.bottom / zoom + 12) + "px");
     panel.style.setProperty("--panel-width", width + "px");
     panel.style.setProperty("--panel-height", height + "px");
 }
@@ -179,9 +186,10 @@ function initStudentViewport(){
         frame = 0;
         // حجم النافذة المرئية يستثني لوحة المفاتيح حتى حين يبقى innerHeight ثابتاً.
         const visible = viewport && Math.abs(viewport.scale - 1) < 0.01;
-        const height = visible ? viewport.height : window.innerHeight;
-        const top = visible ? viewport.offsetTop : 0;
-        const bottom = Math.max(0, window.innerHeight - top - height);
+        const zoom = studentLayoutZoom();
+        const height = (visible ? viewport.height : window.innerHeight) / zoom;
+        const top = (visible ? viewport.offsetTop : 0) / zoom;
+        const bottom = Math.max(0, window.innerHeight / zoom - top - height);
         const navHeight = nav?.offsetHeight || 0;
         const w = root.clientWidth;
         root.style.setProperty("--kh-height", height + "px");
@@ -197,6 +205,8 @@ function initStudentViewport(){
     window.addEventListener("pageshow", schedule);
     viewport?.addEventListener("resize", schedule);
     viewport?.addEventListener("scroll", schedule, { passive:true });
+    // تغيير حجم الخط من الإعدادات لا يولّد بالضرورة حدث resize.
+    new MutationObserver(schedule).observe(root, {attributes:true, attributeFilter:["class"]});
     if(window.ResizeObserver){
         const observer = new ResizeObserver(schedule);
         for(const el of [nav, document.querySelector(".header-panel"), document.getElementById("notif-panel")]){

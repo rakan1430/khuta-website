@@ -16,6 +16,9 @@ function bootKhuta(){
     captureReferralParam();
     logSiteVisit();
     applyI18n();
+    // الدخول لأول مرة واستئناف خطة غير مكتملة يُظهران النافذة مباشرة.
+    // جهّز محتوى خطوتها الأولى ومؤشر التقدّم قبل أيٍّ من المسارين.
+    if(hasFeature("studentUI") && !localStorage.getItem("khuta_plan_days")) goToWizStep("welcome");
     ensureTaskStatusFreshToday();
     initIdleDetection();
     startLoadingCaptionRotation();
@@ -317,7 +320,11 @@ function performFreshStart(){
     renderGamification();
     renderBadges();
     switchTab("dashboard");
-    setTimeout(() => { document.getElementById("setup-overlay").style.display = "flex"; restoreSetupForm(); }, 500);
+    setTimeout(() => {
+        if(hasFeature("studentUI")) return openSetupOverlay("welcome");
+        document.getElementById("setup-overlay").style.display = "flex";
+        restoreSetupForm();
+    }, 500);
 }
 
 /* ============================================================
@@ -1323,7 +1330,7 @@ function toggleTheme(){
      • وأداة tools/تدقيق-الدمج.js تفشل إن تغيّر الموقع ولم يرتفع الرقم
        (مقارنةً بآخر حفظ، وبالموقع الأساسي main)، أو لم يتغيّر CACHE_NAME
        في sw.js — وإلا بقي العائدون على نسخة مخزّنة قديمة. */
-const APP_VERSION = "2.1.1";
+const APP_VERSION = "2.1.2";
 
 /* ---------- المظهر ---------- */
 function setThemeMode(mode){

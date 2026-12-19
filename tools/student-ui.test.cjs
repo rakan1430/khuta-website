@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
-const {chromium} = require("playwright");
+const {chromium, webkit} = require("playwright");
 
 const files = new Set(fs.readFileSync(path.join(__dirname, "public-files.txt"), "utf8").trim().split(/\r?\n/));
 const mime = {txt:"text/plain", html:"text/html", js:"text/javascript", css:"text/css", json:"application/json", woff2:"font/woff2", png:"image/png"};
@@ -21,11 +21,14 @@ const site = http.createServer((req,res) => {
 before(async () => {
     await new Promise(resolve => site.listen(0, "127.0.0.1", resolve));
     origin = "http://127.0.0.1:" + site.address().port;
-    browser = await chromium.launch({executablePath:process.env.CHROME || undefined});
+    // KHUTA_UI_BROWSER=webkit node --test --test-name-pattern="Reduced motion" tools/student-ui.test.cjs
+    browser = process.env.KHUTA_UI_BROWSER === "webkit"
+        ? await webkit.launch()
+        : await chromium.launch({executablePath:process.env.CHROME || undefined});
 });
 after(async () => { await browser?.close(); site.closeAllConnections(); site.close(); });
 
-async function student(t, lang, worker = false, hold = async () => {}) {
+async function student(t, lang, {worker = false, hold = async () => {}, fresh = false} = {}) {
     const p = await browser.newPage({viewport:{width:390,height:844}, hasTouch:true,
         serviceWorkers:worker ? "allow" : "block", reducedMotion:"reduce"});
     const errors = [];
@@ -42,7 +45,7 @@ async function student(t, lang, worker = false, hold = async () => {}) {
         }
         return r.abort();
     });
-    await p.addInitScript(lang => {
+    if (!fresh) await p.addInitScript(lang => {
         if (localStorage.khuta_name) return;
         Object.assign(localStorage,{khuta_lang:lang, khuta_theme:lang === "en" ? "dark":"light",
             khuta_fontsize:"large", khuta_intro_seen:1, khuta_consent_asked:1, khuta_onboarding_done:1,
@@ -57,7 +60,7 @@ async function student(t, lang, worker = false, hold = async () => {}) {
         });
     }
     await p.goto(origin + "/");
-    await ready(p);
+    if (!fresh) await ready(p);
     return p;
 }
 function ready(p) {
@@ -123,11 +126,88 @@ for (const lang of ["ar", "en"]) test("Header, notices, chat, navigation and foc
     }
 });
 
+test("Reduced motion keeps the greeting, points and statistics in the active theme", async t => {
+    const p = await student(t, "ar");
+    const colors = new Set();
+    for (const dark of [true, false, true, false]) {
+        await p.locator(".daynight-toggle").click();
+        await layout(p);
+        const state = await p.evaluate(() => {
+            const color = getComputedStyle(document.body).color;
+            const selectors = ["#welcome-text", "#xp-widget-value", "#streak-widget-value", ".overview-stat-card b"];
+            return {
+                dark:document.body.classList.contains("dark-mode"), color,
+                stale:selectors.filter(s => getComputedStyle(document.querySelector(s)).color !== color)
+            };
+        });
+        assert.equal(state.dark, dark);
+        assert.deepEqual(state.stale, []);
+        colors.add(state.color);
+    }
+    assert.equal(colors.size, 2);
+});
+
+test("A first guest sees the welcome step before and after reloading an unfinished plan", async t => {
+    const p = await student(t, "ar", {fresh:true});
+    await p.locator("#intro-skip-btn").click();
+    await p.locator(".guest-cta").click();
+    for (const [width,height] of [[320,568],[568,320]]) {
+        await p.setViewportSize({width,height});
+        await p.waitForSelector("#setup-overlay");
+        await layout(p);
+        assert.equal(await p.locator(".wiz-step.active").count(), 1);
+        assert.ok(await p.locator(".wiz-welcome h3").isVisible());
+        assert.equal(await p.locator(".wiz-dot.current").count(), 1);
+        await p.locator("#wiz-next-btn").click();
+        await p.waitForSelector('.wiz-step.active[data-key="plans"]');
+        if (width === 320) await p.reload();
+    }
+});
+
+test("Full notices, sidebar and plan controls stay reachable across desktop zoom changes", async t => {
+    const p = await student(t, "ar");
+    await p.evaluate(() => {
+        const notices = Array.from({length:16}, (_, i) => ({
+            icon:"fa-bell", titleAr:"مراجعة " + i, bodyAr:"مهام اليوم", ts:Date.now(), read:false
+        }));
+        localStorage.khuta_notifications = JSON.stringify(notices);
+        toggleNotificationPanel(true);
+    });
+    for (const [width,height,size] of [[992,600,"large"],[993,650,"large"],[1024,768,"large"],
+        [1280,720,"large"],[1280,720,"medium"],[1280,720,"large"],[844,390,"large"]]) {
+        await p.setViewportSize({width,height});
+        await p.evaluate(s => setFontSize(s), size);
+        await p.waitForFunction(() => {
+            const height = parseFloat(document.documentElement.style.getPropertyValue("--kh-height"));
+            const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+            return Math.abs(height * zoom - visualViewport.height) < 1 &&
+                !document.querySelector("#notif-panel").getAnimations().length;
+        });
+        await layout(p);
+        await visible(p, ["#notif-panel", "#notif-panel-list", ...(width>992 ? [".sidebar"] : [])]);
+        const list = p.locator("#notif-panel-list");
+        assert.ok(await list.evaluate(e => e.scrollHeight > e.clientHeight));
+        await list.evaluate(e => {e.scrollTop = e.scrollHeight;});
+        await layout(p);
+        await visible(p, ["#notif-panel-list .notif-row:last-child"]);
+    }
+    await p.evaluate(() => toggleNotificationPanel(false));
+    await p.waitForSelector("#notif-panel", {state:"hidden"});
+    await p.setViewportSize({width:993,height:650});
+    await p.evaluate(() => openSetupOverlay());
+    await layout(p);
+    await visible(p, ["#setup-overlay", "#wiz-next-btn"]);
+    await p.locator("#wiz-next-btn").click();
+    await p.waitForSelector('.wiz-step.active[data-key="plans"]');
+    await p.locator("#wiz-prev-btn").click();
+    await p.waitForSelector('.wiz-step.active[data-key="welcome"]');
+});
+
 test("A slow question bank only blocks its own section on a saved plan", async t => {
     let release, started = false;
     const pending = new Promise(resolve => {release = resolve;});
     try {
-        const p = await student(t, "ar", false, () => {started=true; return pending;});
+        const p = await student(t, "ar", {hold:() => {started=true; return pending;}});
         assert.ok(started);
         await p.evaluate(() => switchTab("examsim"));
         const start = p.locator('#view-examsim [onclick="startExamSimulation()"]');
@@ -146,7 +226,7 @@ test("A slow question bank only blocks its own section on a saved plan", async t
 });
 
 test("Update the shell, retain unrelated storage and recover from offline or slow refresh", async t => {
-    const p = await student(t, "ar", true);
+    const p = await student(t, "ar", {worker:true});
     t.after(() => {stylesheet = null;});
     await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await p.waitForFunction(() => !!navigator.serviceWorker.controller);
