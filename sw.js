@@ -7,16 +7,19 @@
    لتفادي أي احتمال لعرض بيانات قديمة مخزَّنة مؤقتاً.
    ============================================================ */
 // ارفع رقم النسخة مع أي تغيير في قائمة الملفات أدناه.
-const CACHE_NAME = "khuta-shell-v47";
+const CACHE_NAME = "khuta-shell-v49";
 // app.js قُسّم إلى js/*.js فصار لا بد من سردها بالاسم هنا.
 //
-// ملاحظة للمطوّر: لست مضطراً لتذكّر تحديث هذه القائمة. لو أضفت ملفاً جديداً
+// ملاحظة للمطوّر: لست مضطراً لتذكّر تحديث هذه القائمة. لو أضفت ملفاً جديداً في js/
 // ولم تكتبه هنا، سيُخزَّن تلقائياً بمجرد أول زيارة للموقع باتصال (عبر معالج
 // fetch أدناه)، ولو حذفت ملفاً وتركت اسمه هنا فلن يتعطّل شيء أيضاً — انظر
 // سبب ذلك في تعليق install أدناه.
 const SHELL_FILES = [
   "./", "./index.html", "./styles.css", "./manifest.json",
-  "./icon-192.png", "./icon-512.png",
+  "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png",
+  "./vendor/css/all.min.css", "./vendor/supabase-2.112.3.js",
+  "./vendor/webfonts/fa-solid-900.woff2", "./vendor/webfonts/fa-regular-400.woff2",
+  "./vendor/webfonts/fa-brands-400.woff2", "./vendor/webfonts/fa-v4compatibility.woff2",
   "./js/00-tenant.js",
   "./js/01-core-config.js",
   "./js/02-universities.js",
@@ -79,31 +82,56 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-  );
-  self.clients.claim();
+const shellPaths = new Set(SHELL_FILES.map(file => new URL(file, self.location.href).pathname));
+const CACHE_FALLBACK_MS = 2400;
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    // احذف إصدارات خُطى السابقة فقط، وانتظر تسلّم التبويبات.
+    const names = await caches.keys();
+    await Promise.all(names.filter(n => /^khuta-shell-v\d+$/.test(n) && n !== CACHE_NAME)
+      .map(n => caches.delete(n)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || request.method !== "GET" || request.headers.has("range")) return;
+  const page = request.mode === "navigate" && (url.pathname === "/" || url.pathname === "/index.html");
+  // لا تخزّن معاملات الدخول أو الدعوات أو نتائج الدوال أو بيانات الحساب.
+  if (!shellPaths.has(url.pathname) && !/^\/js\/[\w-]+\.js$/.test(url.pathname)) return;
+  if (url.search && !page) return;
 
-  // أي طلب لنطاق آخر (Supabase، Gemini، الخطوط، GitHub، إلخ) — تجاهل تماماً، يذهب للشبكة كالمعتاد
-  if (url.origin !== self.location.origin) return;
-  if (event.request.method !== "GET") return;
+  const cache = caches.open(CACHE_NAME).catch(() => null);
+  const network = fetch(request);
+  const good = response => response.ok && !response.redirected && response.status === 200;
+  // الشبكة أولاً كي يصل التحديث في نفس الزيارة. لا تستبدل نسخة سليمة بصفحة خطأ.
+  // لا تعتمد الاستجابة على نجاح الكتابة، خاصة عند امتلاء ذاكرة الجهاز.
+  if (!url.search) {
+    event.waitUntil(network.then(async response => {
+      if (!good(response)) return;
+      const copy = response.clone();
+      const store = await cache;
+      if (store) await store.put(request, copy);
+    }).catch(() => {}));
+  }
 
-  // شبكة أولاً دائماً (لضمان أحدث نسخة من الكود عند توفر اتصال)، والرجوع
-  // للنسخة المخزَّنة فقط عند انقطاع الاتصال بالكامل
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const resClone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
-        return res;
-      })
-      .catch(() => caches.match(event.request))
-  );
+  event.respondWith((async () => {
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(resolve, CACHE_FALLBACK_MS); });
+    const live = await Promise.race([network.catch(() => null), timeout]);
+    clearTimeout(timer);
+    if (live && live.status < 500) return live;
+    // إن توقّف الاتصال بلا خطأ، أعد نسخة سليمة إن وُجدت. يكتمل الجلب في الخلفية.
+    try {
+      const store = await cache;
+      const saved = store && (await store.match(url.pathname) ||
+        (page && await store.match(url.pathname === "/" ? "/index.html" : "/")));
+      if (saved && good(saved)) return saved;
+    } catch (_) { /* تعطيل التخزين لا يعطّل الشبكة */ }
+    return network;
+  })());
 });
 
 /* ============================================================

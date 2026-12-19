@@ -55,3 +55,11 @@ js/41-school-messages.js
 js/42-assistant.js
 js/43-notices.js
 js/99-boot-flush.js
+vendor/css/all.min.css
+vendor/fontawesome-LICENSE.txt
+vendor/supabase-2.112.3.js
+vendor/supabase-LICENSE.txt
+vendor/webfonts/fa-brands-400.woff2
+vendor/webfonts/fa-regular-400.woff2
+vendor/webfonts/fa-solid-900.woff2
+vendor/webfonts/fa-v4compatibility.woff2
