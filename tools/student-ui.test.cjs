@@ -261,3 +261,28 @@ test("Update the shell, retain unrelated storage and recover from offline or slo
     await p.context().setOffline(false);
     assert.equal(await css(), source);
 });
+
+for (const lang of ["ar", "en"]) test("Phone tabs and temporary messages stay separate " + lang, async t => {
+    const page = await student(t, lang);
+    for (const width of [320, 355, 390, 430]) {
+        await page.setViewportSize({width, height: 780});
+        await page.evaluate(() => {
+            document.documentElement.style.setProperty("--kh-safe-bottom", "34px");
+            showToast("تنبيه قصير لاختبار تباعد العناصر");
+        });
+        await layout(page);
+        const result = await page.evaluate(() => {
+            const box = el => el.getBoundingClientRect();
+            const nav = document.querySelector(".mobile-nav");
+            const tabs = [...nav.children].map(box).filter(r => r.right > 1 && r.left < innerWidth - 1 && r.width);
+            const toast = box(document.getElementById("toast"));
+            const assistant = box(document.querySelector(".chatbot-fab"));
+            return {
+                count: tabs.length,
+                inside: tabs.every(r => r.left >= -1 && r.right <= innerWidth + 1 && r.height >= 44 && r.bottom <= innerHeight - 33),
+                separate: toast.right <= assistant.left || toast.left >= assistant.right
+            };
+        });
+        assert.deepEqual(result, {count:5, inside:true, separate:true}, width + "px " + JSON.stringify(result));
+    }
+});

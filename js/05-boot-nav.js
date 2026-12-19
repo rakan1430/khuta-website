@@ -1330,7 +1330,7 @@ function toggleTheme(){
      • وأداة tools/تدقيق-الدمج.js تفشل إن تغيّر الموقع ولم يرتفع الرقم
        (مقارنةً بآخر حفظ، وبالموقع الأساسي main)، أو لم يتغيّر CACHE_NAME
        في sw.js — وإلا بقي العائدون على نسخة مخزّنة قديمة. */
-const APP_VERSION = "2.1.2";
+const APP_VERSION = "2.1.3";
 
 /* ---------- المظهر ---------- */
 function setThemeMode(mode){

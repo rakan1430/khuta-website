@@ -4705,3 +4705,46 @@ html[lang="en"] .view-section.active.awaiting-data::before{ content:"Loading dat
 @media (max-width:360px){
     [data-tenant="khuta"] .xp-hero-card{ padding-inline:16px; gap:12px; }
 }
+
+/* شريط الجوال في وضع الطالب مع إبقاء بقية الأقسام قابلة للسحب */
+@media (max-width:992px) {
+  [data-tenant="khuta"] body[data-mode="khuta"] .limited-bar {
+    padding:calc(8px + var(--kh-safe-top)) calc(12px + var(--kh-edge)) 9px;
+    display:flex; gap:7px 10px;
+  }
+  [data-tenant="khuta"] body[data-mode="khuta"] .limited-bar > span {min-width:min(190px, 80%); line-height:1.55}
+  [data-tenant="khuta"] body[data-mode="khuta"] .limited-bar .btn {flex:1 1 190px;max-width:100%;white-space:normal}
+  [data-tenant="khuta"] body[data-mode="khuta"] .limited-bar .btn span {min-width:0;flex:initial}
+  [data-tenant="khuta"] body[data-mode="khuta"].is-limited-session .app-container {padding-top:12px}
+  [data-tenant="khuta"] body[data-mode="khuta"] #khuta-board-overlay{
+    padding-inline:calc(10px + var(--kh-edge));
+    padding-block:max(10px,var(--kh-safe-top)) max(10px,var(--kh-safe-bottom));
+  }
+  [data-tenant="khuta"] body[data-mode="khuta"] #khuta-board-overlay .board-window:not(.pad-max){max-height:100%;min-width:0}
+  [data-tenant="khuta"] body[data-mode="khuta"] .mobile-nav{
+    --visible-tabs:5;scroll-snap-type:x mandatory;
+    padding-inline:var(--kh-edge);scroll-padding-inline:var(--kh-edge);align-items:stretch;
+    padding-block:7px calc(7px + var(--kh-safe-bottom));
+  }
+  [data-tenant="khuta"] body[data-mode="khuta"] .mobile-nav-item{
+    flex:0 0 calc(100% / var(--visible-tabs));min-width:0;
+    padding:5px 2px;white-space:normal;line-height:1.32;
+    text-align:center;justify-content:center;min-height:48px;
+    scroll-snap-align:start;overflow-wrap:anywhere;
+  }
+  [data-tenant="khuta"] body[data-mode="khuta"] .mobile-nav-item span{max-width:100%;text-wrap:balance}
+  [data-tenant="khuta"] body[data-mode="khuta"].dark-mode .mobile-nav{background-color:rgba(20,29,49,.96)}
+  [data-tenant="khuta"] body[data-mode="khuta"] .dash-toolbar{gap:8px;flex-wrap:wrap}
+  [data-tenant="khuta"] body[data-mode="khuta"] .dash-toolbar .btn{white-space:normal;flex:1 1 120px;padding-inline:6px;min-height:44px}
+  [data-tenant="khuta"] body[data-mode="khuta"] #toast {max-width:calc(100% - 2 * var(--kh-edge) - 102px);padding:10px 14px;border-radius:20px;
+    left:auto;right:auto;inset-inline-start:calc(12px + var(--kh-edge));transform:translateY(12px);overflow-wrap:anywhere}
+  [data-tenant="khuta"] body[data-mode="khuta"] #toast.show {transform:none}
+}
+@media (min-width:601px) and (max-width:992px){
+  [data-tenant="khuta"] body[data-mode="khuta"] .mobile-nav{--visible-tabs:8}
+  [data-tenant="khuta"] body[data-mode="khuta"] #toast{max-width:calc(100% - 2 * var(--kh-edge) - 240px)}
+}
+@media (max-width:600px){
+  [data-tenant="khuta"] body[data-mode="khuta"] .chatbot-fab{width:48px;height:48px;justify-content:center;padding:0}
+  [data-tenant="khuta"] body[data-mode="khuta"] .chatbot-fab .fab-label{display:none}
+}
